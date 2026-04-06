@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalesArena – Simulador de Vendas</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3d;
+    --accent: #f0c040;
+    --accent2: #ff6b35;
+    --green: #00e5a0;
+    --red: #ff4757;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+    --glow: rgba(240,192,64,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRAIN OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* SETUP SCREEN */
+  #setup-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    animation: fadeIn 0.6s ease;
+  }
+
+  .logo {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 14px;
+    font-family: 'DM Mono', monospace;
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    width: 100%;
+    max-width: 580px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .setup-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .field-group { margin-bottom: 28px; }
+
+  label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 10px;
+  }
+
+  textarea, input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    resize: vertical;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  textarea:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+
+  textarea { min-height: 100px; }
+
+  /* TOGGLE BUTTONS */
+  .toggle-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .toggle-btn {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .toggle-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  .toggle-btn.active {
+    background: rgba(240,192,64,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .toggle-btn .icon { font-size: 22px; display: block; margin-bottom: 4px; }
+  .toggle-btn .sublabel { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); margin-top: 2px; }
+
+  /* GOAL TOGGLE */
+  .goal-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* START BTN */
+  .start-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    border-radius: 10px;
+    padding: 18px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .start-btn:hover {
+    background: #ffd060;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 30px rgba(240,192,64,0.4);
+  }
+
+  .start-btn:active { transform: translateY(0); }
+
+  /* GAME SCREEN */
+  #game-screen {
+    display: none;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 16px;
+    animation: fadeIn 0.4s ease;
+  }
+
+  /* HEADER */
+  .game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .client-info { display: flex; align-items: center; gap: 12px; }
+
+  .client-avatar {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--surface2), var(--border));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    border: 2px solid var(--border);
+    position: relative;
+  }
+
+  .client-avatar::after {
+    content: '';
+    position: absolute;
+    bottom: 1px; right: 1px;
+    width: 10px; height: 10px;
+    background: var(--green);
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+  }
+
+  .client-name { font-weight: 700; font-size: 15px; }
+  .client-type { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); }
+
+  /* INTEREST METER */
+  .interest-wrap { text-align: right; }
+  .interest-label { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .interest-bar {
+    width: 140px; height: 6px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .interest-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.6s cubic-bezier(.4,0,.2,1), background 0.4s;
+    background: var(--accent);
+  }
+  .interest-value { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--accent); margin-top: 3px; text-align: right; }
+
+  /* CHAT AREA */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  /* MESSAGES */
+  .msg {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    animation: slideUp 0.3s ease;
+    max-width: 85%;
+  }
+
+  .msg.user { flex-direction: row-reverse; align-self: flex-end; }
+  .msg.client { align-self: flex-start; }
+
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .msg.user .msg-avatar { background: rgba(240,192,64,0.15); border: 1px solid var(--accent); }
+  .msg.client .msg-avatar { background: var(--surface2); border: 1px solid var(--border); }
+
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    font-family: 'DM Mono', monospace;
+    font-weight: 400;
+    max-width: 100%;
+    word-break: break-word;
+  }
+
+  .msg.user .bubble {
+    background: rgba(240,192,64,0.12);
+    border: 1px solid rgba(240,192,64,0.25);
+    border-bottom-right-radius: 4px;
+    color: var(--text);
+  }
+
+  .msg.client .bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    color: var(--text);
+  }
+
+  .typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: flex-start;
+    animation: slideUp 0.3s ease;
+  }
+
+  .typing-dots {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 18px;
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  /* INPUT AREA */
+  .input-area {
+    padding: 16px 0 24px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .input-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    min-height: 48px;
+    max-height: 150px;
+    line-height: 1.5;
+  }
+
+  .chat-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+
+  .chat-input::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 48px; height: 48px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    font-size: 18px;
+  }
+
+  .send-btn:hover {
+    background: #ffd060;
+    transform: scale(1.05);
+  }
+
+  .send-btn:disabled { background: var(--border); cursor: not-allowed; transform: none; }
+
+  /* HINT BAR */
+  .hint-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    min-height: 34px;
+  }
+
+  .hint-bar .hint-icon { font-size: 13px; }
+  .hint-bar .hint-text { flex: 1; }
+
+  /* SYSTEM MSGS */
+  .system-msg {
+    text-align: center;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    padding: 4px 0;
+  }
+
+  /* RESULT OVERLAY */
+  #result-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.4s ease;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 40px;
+    text-align: center;
+    max-width: 420px;
+    width: 90%;
+    position: relative;
+    overflow: hidden;
+    animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1);
+  }
+
+  .result-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .result-card.win::before { background: var(--green); }
+  .result-card.lose::before { background: var(--red); }
+
+  .result-emoji { font-size: 56px; margin-bottom: 16px; display: block; }
+  .result-title { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+  .result-card.win .result-title { color: var(--green); }
+  .result-card.lose .result-title { color: var(--red); }
+  .result-subtitle { font-size: 14px; font-family: 'DM Mono', monospace; color: var(--muted); line-height: 1.6; margin-bottom: 28px; }
+
+  .result-tip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    text-align: left;
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+
+  .result-tip .tip-label { color: var(--accent); font-weight: 500; margin-bottom: 4px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .result-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .btn-again {
+    flex: 1;
+    padding: 14px;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .btn-again.primary { background: var(--accent); color: #0a0a0f; }
+  .btn-again.primary:hover { background: #ffd060; }
+  .btn-again.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-again.secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* SCORE BAR */
+  .score-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+  }
+  .score-item { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+  .score-item span { color: var(--text); font-weight: 500; }
+
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: translateY(0) } }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.8) } to { opacity: 1; transform: scale(1) } }
+
+  @media (max-width: 500px) {
+    .setup-card { padding: 28px 20px; }
+    .result-card { padding: 36px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="logo">⚡ SalesArena</div>
+  <h1>Treine suas<br>Vendas</h1>
+  <p class="tagline">// simulador de conversas reais com clientes</p>
+
+  <div class="setup-card">
+    <div class="field-group">
+      <label>O que você vende / faz?</label>
+      <textarea id="service-desc" placeholder="Ex: Sou consultor de marketing digital. Ajudo empresas B2B a gerarem leads qualificados via LinkedIn e conteúdo estratégico. Meus clientes costumam ver retorno em 90 dias." rows="3"></textarea>
+    </div>
+
+    <div class="field-group">
+      <label>Tipo de Lead</label>
+      <div class="toggle-group">
+        <button class="toggle-btn active" data-lead="cold" onclick="selectLead(this, 'cold')">
+          <span class="icon">🧊</span>
+          Lead Frio
+          <div class="sublabel">Nunca ouviu falar de você</div>
+        </button>
+        <button class="toggle-btn" data-lead="warm" onclick="selectLead(this, 'warm')">
+          <span class="icon">🔥</span>
+          Lead Quente
+          <div class="sublabel">Já conhece seu trabalho</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Objetivo da Conversa</label>
+      <div class="goal-group">
+        <button class="toggle-btn active" data-goal="meeting" onclick="selectGoal(this, 'meeting')">
+          <span class="icon">📅</span>
+          Fechar Reunião
+        </button>
+        <button class="toggle-btn" data-goal="sale" onclick="selectGoal(this, 'sale')">
+          <span class="icon">🤝</span>
+          Fechar Venda
+        </button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Perfil do Cliente (opcional)</label>
+      <input type="text" id="client-profile" placeholder="Ex: Dono de e-commerce, 35 anos, São Paulo, cético com agências…">
+    </div>
+
+    <button class="start-btn" onclick="startGame()">
+      → Iniciar Simulação
+    </button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen">
+  <div class="game-header">
+    <div class="client-info">
+      <div class="client-avatar" id="client-avatar">👤</div>
+      <div>
+        <div class="client-name" id="client-name-display">Cliente</div>
+        <div class="client-type" id="client-type-display">Lead Frio</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="interest-wrap">
+        <div class="interest-label">Interesse</div>
+        <div class="interest-bar">
+          <div class="interest-fill" id="interest-fill" style="width: 50%"></div>
+        </div>
+        <div class="interest-value" id="interest-value">50%</div>
+      </div>
+      <button onclick="newSetup()" title="Voltar para configuração" style="background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;width:38px;height:38px;cursor:pointer;font-size:16px;color:var(--muted);transition:all 0.2s;display:flex;align-items:center;justify-content:center;flex-shrink:0;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">⚙</button>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chat-area"></div>
+
+  <div class="input-area">
+    <div class="score-bar" id="score-bar">
+      <div class="score-item">🎯 Objetivo: <span id="goal-display">Reunião</span></div>
+      <div class="score-item">💬 Mensagens: <span id="msg-count">0</span></div>
+      <div class="score-item" id="turn-status">Vez: <span>sua</span></div>
+    </div>
+    <div class="hint-bar" id="hint-bar">
+      <span class="hint-icon">💡</span>
+      <span class="hint-text" id="hint-text">Apresente-se e abra a conversa...</span>
+    </div>
+    <div class="input-wrap">
+      <textarea class="chat-input" id="chat-input" placeholder="Digite sua mensagem para o cliente..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div id="result-overlay">
+  <div class="result-card" id="result-card">
+    <span class="result-emoji" id="result-emoji">🏆</span>
+    <div class="result-title" id="result-title">Venda Fechada!</div>
+    <div class="result-subtitle" id="result-subtitle">Você convenceu o cliente.</div>
+    <div class="result-tip" id="result-tip">
+      <div class="tip-label">📊 Análise do Claude</div>
+      <span id="result-tip-text">Carregando análise...</span>
+    </div>
+    <div class="result-actions">
+      <button class="btn-again primary" onclick="resetGame()">↩ Jogar Novamente</button>
+      <button class="btn-again secondary" onclick="newSetup()">⚙ Nova Config</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────
+let state = {
+  leadType: 'cold',
+  goal: 'meeting',
+  serviceDesc: '',
+  clientProfile: '',
+  interest: 50,
+  messages: [],
+  msgCount: 0,
+  gameOver: false,
+  clientName: '',
+  clientEmoji: '',
+};
+
+const HINTS = {
+  cold: [
+    'Lead frio: abra com contexto, não com pitch.',
+    'Faça uma pergunta para descobrir a dor.',
+    'Mostre que você entende o negócio dele.',
+    'Use prova social ou case relevante.',
+    'Crie urgência sem pressionar.',
+    'Antecipe objeções antes que ele levante.',
+    'Peça o próximo passo de forma natural.',
+  ],
+  warm: [
+    'Lead quente: ele já te conhece, vá direto ao valor.',
+    'Reforce um resultado específico que você gerou.',
+    'Pergunte sobre o momento atual dele.',
+    'Crie urgência baseada no contexto real.',
+    'Feche com clareza: proponha data/horário.',
+    'Use o nome dele na mensagem.',
+  ]
+};
+
+const CLIENT_NAMES = ['Carlos', 'Fernanda', 'Ricardo', 'Juliana', 'Marcos', 'Patricia', 'Bruno', 'Amanda', 'Diego', 'Camila'];
+const CLIENT_EMOJIS = ['👨‍💼','👩‍💼','🧔','👩','👨','🧑‍💻','👩‍💻','🧑‍🏫'];
+
+// ─── SETUP ───────────────────────────────────────────────────
+function selectLead(btn, type) {
+  document.querySelectorAll('[data-lead]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.leadType = type;
+}
+
+function selectGoal(btn, goal) {
+  document.querySelectorAll('[data-goal]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.goal = goal;
+}
+
+function startGame() {
+  state.serviceDesc = document.getElementById('service-desc').value.trim();
+  state.clientProfile = document.getElementById('client-profile').value.trim();
+  state.clientName = CLIENT_NAMES[Math.floor(Math.random() * CLIENT_NAMES.length)];
+  state.clientEmoji = CLIENT_EMOJIS[Math.floor(Math.random() * CLIENT_EMOJIS.length)];
+  state.interest = state.leadType === 'cold' ? 30 : 60;
+  state.messages = [];
+  state.msgCount = 0;
+  state.gameOver = false;
+
+  // update UI
+  document.getElementById('client-avatar').textContent = state.clientEmoji;
+  document.getElementById('client-name-display').textContent = state.clientName;
+  document.getElementById('client-type-display').textContent = state.leadType === 'cold' ? '🧊 Lead Frio' : '🔥 Lead Quente';
+  document.getElementById('goal-display').textContent = state.goal === 'meeting' ? 'Marcar Reunião' : 'Fechar Venda';
+  document.getElementById('chat-area').innerHTML = '';
+  updateInterest(state.interest);
+
+  document.getElementById('setup-screen').style.display = 'none';
+  const gs = document.getElementById('game-screen');
+  gs.style.display = 'flex';
+
+  // opening system message
+  const goalText = state.goal === 'meeting' ? 'agendar uma reunião' : 'fechar uma venda';
+  addSystemMessage(`Simulação iniciada. Objetivo: ${goalText} com ${state.clientName}. Você começa.`);
+  updateHint();
+  document.getElementById('chat-input').focus();
+
+  // build system prompt for Claude
+  buildSystemPrompt();
+}
+
+let systemPrompt = '';
+
+function buildSystemPrompt() {
+  const goalText = state.goal === 'meeting'
+    ? 'agendar uma reunião (confirmar dia/hora com entusiasmo)'
+    : 'concordar em fechar uma compra/contrato';
+
+  const loseCondition = state.goal === 'meeting'
+    ? 'dizer explicitamente que não tem interesse em reunião e pedir para não ser mais contatado'
+    : 'dizer explicitamente que não vai comprar e encerrar a conversa';
+
+  const leadContext = state.leadType === 'cold'
+    ? `Você é um lead FRIO: NUNCA ouviu falar dessa pessoa antes. Está ocupado. É cético. Não pediu esse contato. Pode ser um pouco ríspido no início. Você não conhece os serviços oferecidos.`
+    : `Você é um lead QUENTE: já conhece o trabalho dessa pessoa ou empresa. Talvez já tenha conversado antes. Tem algum interesse mas ainda precisa ser convencido. Pode ter objeções de preço, timing ou necessidade.`;
+
+  const profileContext = state.clientProfile
+    ? `Perfil adicional: ${state.clientProfile}.`
+    : 'Você é um empresário ou gestor genérico.';
+
+  const serviceContext = state.serviceDesc
+    ? `O vendedor oferece: ${state.serviceDesc}`
+    : 'O vendedor oferece algum serviço profissional (consultoria, marketing, tecnologia, etc).';
+
+  systemPrompt = `Você é ${state.clientName}, um cliente em potencial em uma simulação de vendas realista em português brasileiro.
+
+${leadContext}
+${profileContext}
+${serviceContext}
+
+REGRAS ABSOLUTAS:
+1. Responda APENAS como o cliente ${state.clientName}. Nunca quebre o personagem.
+2. Respostas curtas e naturais (1-4 frases). Como uma mensagem de WhatsApp real.
+3. Seu humor e interesse variam conforme a qualidade das mensagens do vendedor.
+4. Se o vendedor for genérico, formal demais ou insistente sem valor: diminua o interesse.
+5. Se o vendedor for preciso, personalizado e trouxer valor real: aumente o interesse.
+6. Você tem objeções reais: tempo, preço, ceticismo, "já tenho fornecedor", "não é prioridade agora".
+7. NÃO facilite demais. O cliente real não aceita tudo. Force o vendedor a trabalhar.
+8. Use linguagem casual brasileira: "cara", "olha", "é que", etc.
+
+CONDIÇÃO DE VITÓRIA DO VENDEDOR: você (cliente) aceitar ${goalText}.
+CONDIÇÃO DE DERROTA: ${loseCondition}.
+
+No final de cada resposta, adicione em uma linha separada exatamente neste formato:
+INTEREST_DELTA:+X ou INTEREST_DELTA:-X (onde X é um número de 0 a 20, baseado na qualidade do argumento do vendedor)
+WIN:true (apenas se você acabou de aceitar o objetivo final com entusiasmo real)
+LOSE:true (apenas se você acabou de encerrar definitivamente a conversa sem deixar abertura)
+
+Exemplo de resposta:
+"Olha, tô ocupado agora. Manda mais info por e-mail."
+INTEREST_DELTA:-5
+WIN:false
+LOSE:false`;
+}
+
+// ─── CHAT LOGIC ──────────────────────────────────────────────
+function addMessage(role, text) {
+  const area = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  const avatarEmoji = role === 'user' ? '🧑‍💼' : state.clientEmoji;
+
+  div.innerHTML = `
+    <div class="msg-avatar">${avatarEmoji}</div>
+    <div class="bubble">${text}</div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addSystemMessage(text) {
+  const area = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = 'system-msg';
+  div.textContent = text;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function showTyping() {
+  const area = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = 'typing-indicator';
+  div.id = 'typing-indicator';
+  div.innerHTML = `
+    <div class="msg-avatar" style="background: var(--surface2); border: 1px solid var(--border); width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;">${state.clientEmoji}</div>
+    <div class="typing-dots">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function updateInterest(val) {
+  state.interest = Math.max(0, Math.min(100, val));
+  const fill = document.getElementById('interest-fill');
+  const label = document.getElementById('interest-value');
+  fill.style.width = state.interest + '%';
+  label.textContent = state.interest + '%';
+
+  if (state.interest < 25) {
+    fill.style.background = 'var(--red)';
+    label.style.color = 'var(--red)';
+  } else if (state.interest < 50) {
+    fill.style.background = 'var(--accent2)';
+    label.style.color = 'var(--accent2)';
+  } else if (state.interest < 75) {
+    fill.style.background = 'var(--accent)';
+    label.style.color = 'var(--accent)';
+  } else {
+    fill.style.background = 'var(--green)';
+    label.style.color = 'var(--green)';
+  }
+}
+
+function updateHint() {
+  const hints = HINTS[state.leadType];
+  const idx = Math.min(state.msgCount, hints.length - 1);
+  document.getElementById('hint-text').textContent = hints[Math.floor(Math.random() * hints.length)];
+}
+
+async function sendMessage() {
+  if (state.gameOver) return;
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  autoResize(input);
+  document.getElementById('send-btn').disabled = true;
+
+  state.msgCount++;
+  document.getElementById('msg-count').textContent = state.msgCount;
+
+  // Add user message
+  addMessage('user', text);
+  state.messages.push({ role: 'user', content: text });
+
+  // Show typing
+  showTyping();
+
+  // Call Claude API
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: state.messages
+      })
+    });
+
+    const data = await response.json();
+    const raw = data.content?.[0]?.text || '';
+
+    // Parse response
+    const lines = raw.split('\n');
+    let clientText = '';
+    let delta = 0;
+    let win = false;
+    let lose = false;
+
+    for (const line of lines) {
+      if (line.startsWith('INTEREST_DELTA:')) {
+        delta = parseInt(line.replace('INTEREST_DELTA:', '')) || 0;
+      } else if (line.startsWith('WIN:')) {
+        win = line.includes('true');
+      } else if (line.startsWith('LOSE:')) {
+        lose = line.includes('true');
+      } else {
+        clientText += line + '\n';
+      }
+    }
+
+    clientText = clientText.trim().replace(/^["']|["']$/g, '');
+
+    removeTyping();
+
+    if (clientText) {
+      addMessage('client', clientText);
+      state.messages.push({ role: 'assistant', content: raw });
+    }
+
+    updateInterest(state.interest + delta);
+    updateHint();
+
+    // check game over
+    if (win || state.interest >= 95) {
+      setTimeout(() => showResult(true, clientText), 800);
+      state.gameOver = true;
+    } else if (lose || state.interest <= 5) {
+      setTimeout(() => showResult(false, clientText), 800);
+      state.gameOver = true;
+    }
+
+  } catch (err) {
+    removeTyping();
+    addSystemMessage('Erro ao conectar com o simulador. Verifique sua conexão.');
+    console.error(err);
+  }
+
+  document.getElementById('send-btn').disabled = false;
+  document.getElementById('chat-input').focus();
+}
+
+// ─── RESULT ──────────────────────────────────────────────────
+async function showResult(won, lastMsg) {
+  const overlay = document.getElementById('result-overlay');
+  const card = document.getElementById('result-card');
+  const emoji = document.getElementById('result-emoji');
+  const title = document.getElementById('result-title');
+  const subtitle = document.getElementById('result-subtitle');
+  const tipText = document.getElementById('result-tip-text');
+
+  card.className = 'result-card ' + (won ? 'win' : 'lose');
+  emoji.textContent = won ? '🏆' : '💀';
+  title.textContent = won
+    ? (state.goal === 'meeting' ? 'Reunião Marcada!' : 'Venda Fechada!')
+    : 'Perdeu o Cliente';
+  subtitle.textContent = won
+    ? `${state.clientName} topou! Você conduziu bem a conversa.`
+    : `${state.clientName} saiu da conversa. Que tal tentar de novo?`;
+
+  tipText.textContent = 'Gerando análise...';
+  overlay.style.display = 'flex';
+
+  // Request analysis from Claude
+  try {
+    const conv = state.messages
+      .filter(m => m.role === 'user')
+      .map(m => m.content)
+      .join(' | ');
+
+    const analysisRes = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `Você é um coach de vendas. Analise essa sequência de mensagens do vendedor em 2-3 frases diretas em português. Aponte o maior ponto forte e o maior ponto de melhoria. Seja específico e direto, sem floreios.
+
+Contexto: ${state.serviceDesc || 'serviço profissional'}
+Lead: ${state.leadType === 'cold' ? 'Frio' : 'Quente'}
+Objetivo: ${state.goal === 'meeting' ? 'Marcar reunião' : 'Fechar venda'}
+Resultado: ${won ? 'SUCESSO' : 'FALHOU'}
+
+Mensagens do vendedor:
+${conv}
+
+Responda em no máximo 3 frases.`
+        }]
+      })
+    });
+
+    const aData = await analysisRes.json();
+    tipText.textContent = aData.content?.[0]?.text || 'Análise não disponível.';
+  } catch {
+    tipText.textContent = won
+      ? 'Boa execução! Continue praticando para ser ainda mais consistente.'
+      : 'Analise onde perdeu o interesse do cliente e ajuste o timing das suas perguntas.';
+  }
+}
+
+function resetGame() {
+  document.getElementById('result-overlay').style.display = 'none';
+  startGame();
+}
+
+function newSetup() {
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+}
+
+// ─── UTILS ───────────────────────────────────────────────────
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 150) + 'px';
+}
+</script>
+</body>
+</html>
